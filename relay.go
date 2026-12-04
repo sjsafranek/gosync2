@@ -67,6 +67,7 @@ func serveRelay(ln net.Listener) error {
 		if err != nil {
 			return err
 		}
+		log.Println("client connected")
 		select {
 		case s.sem <- struct{}{}:
 			go func() {

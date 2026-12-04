@@ -6,12 +6,12 @@ import (
 	"os"
 )
 
-const usage = `p2pshare - end-to-end encrypted peer-to-peer chat between computers on any network
+const usage = `gosync2 - end-to-end encrypted peer-to-peer chat between computers on any network
 
 Usage:
-  p2pshare relay [-listen :9009] [-cert cert.pem -key key.pem]
-  p2pshare chat  [-relay HOST[:PORT]] [-name NAME] [-relay-only | -direct-only]   start a chat (prints a code)
-  p2pshare chat  [-name NAME] [-relay-only | -direct-only] <code>                  join a chat
+  gosync2 relay [-listen :9009] [-cert cert.pem -key key.pem]
+  gosync2 chat  [-relay HOST[:PORT]] [-name NAME] [-relay-only | -direct-only]   start a chat (prints a code)
+  gosync2 chat  [-name NAME] [-relay-only | -direct-only] <code>                  join a chat
 
 Flags must come before the code.
 The relay address can also be set with the P2PSHARE_RELAY environment variable.
