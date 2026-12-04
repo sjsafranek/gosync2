@@ -14,33 +14,33 @@ import (
 	"io"
 	"net"
 	"strings"
+	"sync"
 )
 
 const (
-	roleSender   = "sender"
-	roleReceiver = "receiver"
+	roleHost  = "host"
+	roleGuest = "guest"
 
-	secretLen = 16        // 128-bit one-time secret, shared via the transfer code
-	saltLen   = 16        // per-session random salt from each side
-	chunkSize = 32 * 1024 // plaintext bytes per data frame
-	maxFrame  = 1 << 20   // upper bound on a ciphertext frame
+	secretLen = 16      // 128-bit one-time secret, shared via the chat code
+	saltLen   = 16      // per-session random salt from each side
+	maxFrame  = 1 << 20 // upper bound on a ciphertext frame
 	defPort   = "9009"
 )
 
 // Frame types (first plaintext byte inside every encrypted frame).
 const (
-	frameHeader byte = 1 // sender -> receiver: JSON {name,size}
-	frameData   byte = 2 // sender -> receiver: file bytes
-	frameEnd    byte = 3 // sender -> receiver: SHA-256 of the whole file
-	frameAck    byte = 4 // receiver -> sender: 1 byte, 1 = ok, 0 = failure
-
 	frameCandidates byte = 5 // both ways: JSON candidate addresses for direct connection
-	frameDirect     byte = 6 // sender -> receiver: chosen direct connection id, or "none"
+	frameDirect     byte = 6 // host -> guest: chosen direct connection id, or "none"
 	frameConfirm    byte = 7 // both ways on a direct connection: proves knowledge of the secret
+
+	frameChat      byte = 8  // text message
+	frameBye       byte = 9  // peer is leaving
+	frameKeepalive byte = 10 // ignored; keeps NAT mappings and the relay pipe alive
+	frameHello     byte = 11 // display name
 )
 
 // ---------------------------------------------------------------------------
-// Transfer code: <base32 secret>@<relay>
+// Chat code: <base32 secret>@<relay>
 // ---------------------------------------------------------------------------
 
 var b32 = base32.StdEncoding.WithPadding(base32.NoPadding)
@@ -67,7 +67,7 @@ func decodeCode(s string) ([]byte, error) {
 	s = strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(s))
 	b, err := b32.DecodeString(s)
 	if err != nil || len(b) != secretLen {
-		return nil, errors.New("invalid transfer code")
+		return nil, errors.New("invalid chat code")
 	}
 	return b, nil
 }
@@ -123,6 +123,7 @@ type session struct {
 	sendCtr  uint64
 	recvCtr  uint64
 	id       string // identical on both ends; identifies this connection
+	wmu      sync.Mutex // serializes writes (chat writes from several goroutines)
 }
 
 // hkdf32 is HKDF-SHA256 (extract + one expand block) producing 32 bytes.
@@ -145,7 +146,7 @@ func newGCM(key []byte) (cipher.AEAD, error) {
 }
 
 // newSession exchanges random salts over conn, then derives two independent
-// keys (sender->receiver and receiver->sender) from secret and both salts.
+// keys (host->guest and guest->host) from secret and both salts.
 // Anyone without the secret (including the relay) cannot read or forge frames.
 func newSession(conn net.Conn, secret []byte, role string) (*session, error) {
 	mine := make([]byte, saltLen)
@@ -161,22 +162,22 @@ func newSession(conn net.Conn, secret []byte, role string) (*session, error) {
 	}
 
 	var salt []byte
-	if role == roleSender {
+	if role == roleHost {
 		salt = append(append([]byte{}, mine...), peer...)
 	} else {
 		salt = append(append([]byte{}, peer...), mine...)
 	}
-	s2r, err := newGCM(hkdf32(secret, salt, "p2pshare v1 sender->receiver"))
+	s2r, err := newGCM(hkdf32(secret, salt, "p2pshare v1 host->guest"))
 	if err != nil {
 		return nil, err
 	}
-	r2s, err := newGCM(hkdf32(secret, salt, "p2pshare v1 receiver->sender"))
+	r2s, err := newGCM(hkdf32(secret, salt, "p2pshare v1 guest->host"))
 	if err != nil {
 		return nil, err
 	}
 	sum := sha256.Sum256(salt)
 	s := &session{conn: conn, id: hex.EncodeToString(sum[:8])}
-	if role == roleSender {
+	if role == roleHost {
 		s.sendAEAD, s.recvAEAD = s2r, r2s
 	} else {
 		s.sendAEAD, s.recvAEAD = r2s, s2r
@@ -195,6 +196,8 @@ func (s *session) writeFrame(typ byte, payload []byte) error {
 	plain[0] = typ
 	copy(plain[1:], payload)
 
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
 	buf := make([]byte, 4, 4+len(plain)+s.sendAEAD.Overhead())
 	buf = s.sendAEAD.Seal(buf, nonce(s.sendCtr), plain, nil)
 	s.sendCtr++

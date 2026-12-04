@@ -113,7 +113,7 @@ func exchangeCandidates(s *session, mine candidateMsg) (candidateMsg, error) {
 }
 
 // establishPath takes the encrypted relay session and returns the session the
-// file should travel over: a direct peer-to-peer connection if one can be
+// chat should travel over: a direct peer-to-peer connection if one can be
 // opened, otherwise the relay session itself.
 func establishPath(relay *session, link *relayLink, secret []byte, role string, opt options) (*session, error) {
 	mine := candidateMsg{Direct: opt.Mode != modeRelayOnly}
@@ -155,11 +155,11 @@ func establishPath(relay *session, link *relayLink, secret []byte, role string, 
 // relay channel, on which direct connection to use. It returns nil (and no
 // error) when both sides should stay on the relay.
 //
-// The sender decides: it picks the first authenticated direct connection and
-// announces its id; the receiver then selects the connection with that id.
+// The host decides: it picks the first authenticated direct connection and
+// announces its id; the guest then selects the connection with that id.
 func punchAndAgree(relay *session, link *relayLink, secret []byte, role string, peers []string, attempt bool) (*session, error) {
 	if !attempt {
-		if role == roleSender {
+		if role == roleHost {
 			return nil, relay.writeFrame(frameDirect, []byte("none"))
 		}
 		_, err := readDecision(relay, 15*time.Second)
@@ -173,7 +173,7 @@ func punchAndAgree(relay *session, link *relayLink, secret []byte, role string, 
 		p.discardRest()
 	}()
 
-	if role == roleSender {
+	if role == roleHost {
 		var s *session
 		select {
 		case s = <-p.found:
@@ -193,7 +193,7 @@ func punchAndAgree(relay *session, link *relayLink, secret []byte, role string, 
 		return s, nil
 	}
 
-	// Receiver: wait for the sender's decision.
+	// Guest: wait for the host's decision.
 	want, err := readDecision(relay, punchTimeout+15*time.Second)
 	if err != nil {
 		return nil, err
@@ -210,7 +210,7 @@ func punchAndAgree(relay *session, link *relayLink, secret []byte, role string, 
 			}
 			s.conn.Close()
 		case <-timeout:
-			return nil, errors.New("sender chose a direct connection that did not reach us")
+			return nil, errors.New("host chose a direct connection that did not reach us")
 		}
 	}
 }

@@ -88,7 +88,7 @@ func (s *relayServer) handle(conn net.Conn) {
 		return
 	}
 	f := strings.Fields(line)
-	if len(f) != 3 || f[0] != "HELLO" || (f[2] != roleSender && f[2] != roleReceiver) {
+	if len(f) != 3 || f[0] != "HELLO" || (f[2] != roleHost && f[2] != roleGuest) {
 		fmt.Fprint(conn, "ERR bad-hello\n")
 		return
 	}
@@ -132,7 +132,7 @@ func (s *relayServer) handle(conn net.Conn) {
 			return
 		}
 
-		if w.role == role { // two senders (or two receivers) can't pair
+		if w.role == role { // two hosts (or two guests) can't pair
 			s.mu.Unlock()
 			fmt.Fprint(conn, "ERR role-taken\n")
 			return
