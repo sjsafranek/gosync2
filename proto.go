@@ -122,7 +122,7 @@ type session struct {
 	recvAEAD cipher.AEAD
 	sendCtr  uint64
 	recvCtr  uint64
-	id       string // identical on both ends; identifies this connection
+	id       string     // identical on both ends; identifies this connection
 	wmu      sync.Mutex // serializes writes (chat writes from several goroutines)
 }
 
