@@ -27,22 +27,22 @@ networks (behind NATs/firewalls). Standard library only, no dependencies.
 
 ## Build and test
 
-    go build -o p2pshare .
+    go build -o gosync2 .
     go test ./...
 
 ## Usage
 
 On a server with a public IP (open TCP 9009):
 
-    ./p2pshare relay -listen :9009
+    ./gosync2 relay -listen :9009
 
 Start a chat (prints a code):
 
-    ./p2pshare chat -relay your.server.com:9009 -name alice
+    ./gosync2 chat -relay your.server.com:9009 -name alice
 
 The other person joins with that code:
 
-    ./p2pshare chat -name bob 'ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23@your.server.com:9009'
+    ./gosync2 chat -name bob 'ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23@your.server.com:9009'
 
 Type a line and press Enter to send. `/quit` (or Ctrl-D) leaves; the other side
 is told you left. Both sides report whether the connection is direct or relayed.

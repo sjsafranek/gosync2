@@ -207,6 +207,6 @@ func cleanText(s string, max int) string {
 // chatStdio is the entry point used by the CLI.
 func chatStdio(code, relay string, host bool, name string, opt options) error {
 	return runChat(code, relay, host, name, opt, func(c string) {
-		fmt.Fprintf(os.Stderr, "Ask the other person to run:\n\n  gosync2 chat %s\n\nWaiting for them to join...\n", c)
+		fmt.Fprintf(os.Stderr, "Ask the other person to run:\n\n  %s chat %s\n\nWaiting for them to join...\n", getServiceName(), c)
 	}, os.Stdin, os.Stdout)
 }

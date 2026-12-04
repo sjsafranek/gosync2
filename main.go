@@ -6,12 +6,13 @@ import (
 	"os"
 )
 
-const usage = `gosync2 - end-to-end encrypted peer-to-peer chat between computers on any network
+func getUsage() string {
+	usage := fmt.Sprintf(`%[1]s - end-to-end encrypted peer-to-peer chat between computers on any network
 
 Usage:
-  gosync2 relay [-listen :9009] [-cert cert.pem -key key.pem]
-  gosync2 chat  [-relay HOST[:PORT]] [-name NAME] [-relay-only | -direct-only]   start a chat (prints a code)
-  gosync2 chat  [-name NAME] [-relay-only | -direct-only] <code>                  join a chat
+    %[1]s relay [-listen :9009] [-cert cert.pem -key key.pem]
+    %[1]s chat  [-relay HOST[:PORT]] [-name NAME] [-relay-only | -direct-only]   start a chat (prints a code)
+    %[1]s chat  [-name NAME] [-relay-only | -direct-only] <code>                  join a chat
 
 Flags must come before the code.
 The relay address can also be set with the P2PSHARE_RELAY environment variable.
@@ -19,11 +20,17 @@ Prefix a relay with tls:// (e.g. tls://relay.example.com:443) to use TLS.
 
 By default both peers try to open a direct peer-to-peer connection (NAT hole
 punching) and fall back to talking through the relay if that is not possible.
-  -relay-only   never attempt a direct connection
-  -direct-only  fail rather than send messages through the relay
-`
+    -relay-only   never attempt a direct connection
+    -direct-only  fail rather than send messages through the relay
+`, getServiceName())
+	
+	return usage
+}
 
 func main() {
+
+	usage := getUsage()
+
 	if len(os.Args) < 2 {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)

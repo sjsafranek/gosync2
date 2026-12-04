@@ -318,7 +318,7 @@ func directHandshake(c net.Conn, secret []byte, role string) (*session, error) {
 	if err != nil {
 		return nil, err
 	}
-	const hello = "p2pshare direct"
+	hello := fmt.Sprintf("%s direct", getServiceName())
 	if err := s.writeFrame(frameConfirm, []byte(hello)); err != nil {
 		return nil, err
 	}
