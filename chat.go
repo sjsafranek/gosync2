@@ -149,7 +149,7 @@ func runChat(code, relayArg string, host bool, name string, opt options,
 }
 
 func shouldExit(message string) bool {
-	message := strings.TrimSpace(message)
+	message = strings.TrimSpace(message)
 	if "/quit" == message {
 		return true
 	} else if "/bye" == message {
