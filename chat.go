@@ -122,7 +122,7 @@ func runChat(code, relayArg string, host bool, name string, opt options,
 	for {
 		select {
 		case line, ok := <-lines:
-			if !ok || strings.TrimSpace(line) == "/quit" {
+			if !ok || shouldExit(line) {
 				sess.writeFrame(frameBye, nil)
 				// Give the bye a moment to arrive before the connection closes.
 				select {
@@ -146,6 +146,16 @@ func runChat(code, relayArg string, host bool, name string, opt options,
 			return err
 		}
 	}
+}
+
+func shouldExit(message string) bool {
+	message := strings.TrimSpace(message)
+	if "/quit" == message {
+		return true
+	} else if "/bye" == message {
+		return true
+	}
+	return false
 }
 
 // chatReadLoop prints incoming chat until the peer leaves (nil) or the
