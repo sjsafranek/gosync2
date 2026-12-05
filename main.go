@@ -23,7 +23,7 @@ punching) and fall back to talking through the relay if that is not possible.
     -relay-only   never attempt a direct connection
     -direct-only  fail rather than send messages through the relay
 `, getServiceName())
-	
+
 	return usage
 }
 

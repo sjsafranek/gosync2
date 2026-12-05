@@ -21,10 +21,10 @@ const (
 	roleHost  = "host"
 	roleGuest = "guest"
 
-	secretLen = 16      // 128-bit one-time secret, shared via the chat code
-	saltLen   = 16      // per-session random salt from each side
-	maxFrame  = 1 << 20 // upper bound on a ciphertext frame
-	defaultPort   = "9009"
+	secretLen   = 16      // 128-bit one-time secret, shared via the chat code
+	saltLen     = 16      // per-session random salt from each side
+	maxFrame    = 1 << 20 // upper bound on a ciphertext frame
+	defaultPort = "9009"
 )
 
 // Frame types (first plaintext byte inside every encrypted frame).

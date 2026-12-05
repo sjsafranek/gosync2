@@ -3,8 +3,8 @@
 package main
 
 import (
-	"syscall"
 	"golang.org/x/sys/unix"
+	"syscall"
 )
 
 // reuseControl lets several sockets (the relay connection, a listener, and
@@ -22,7 +22,7 @@ func reuseControl(network, address string, c syscall.RawConn) error {
 		// 	serr = e
 		// }
 		// Use unix.SetsockoptInt and unix.SO_REUSEPORT instead of syscall
-        serr = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_REUSEPORT, 1)
+		serr = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_REUSEPORT, 1)
 	})
 	if err != nil {
 		return err
