@@ -24,7 +24,7 @@ const (
 	secretLen = 16      // 128-bit one-time secret, shared via the chat code
 	saltLen   = 16      // per-session random salt from each side
 	maxFrame  = 1 << 20 // upper bound on a ciphertext frame
-	defPort   = "9009"
+	defaultPort   = "9009"
 )
 
 // Frame types (first plaintext byte inside every encrypted frame).
@@ -88,7 +88,7 @@ func parseRelay(s string) (addr string, useTLS bool) {
 		s = strings.TrimPrefix(s, "tcp://")
 	}
 	if _, _, err := net.SplitHostPort(s); err != nil {
-		s = net.JoinHostPort(s, defPort)
+		s = net.JoinHostPort(s, defaultPort)
 	}
 	return s, useTLS
 }

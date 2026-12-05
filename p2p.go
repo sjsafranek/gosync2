@@ -7,7 +7,8 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"os"
+	// "os"
+	"log"
 	"strconv"
 	"sync"
 	"time"
@@ -127,7 +128,7 @@ func establishPath(relay *session, link *relayLink, secret []byte, role string, 
 
 	attempt := mine.Direct && theirs.Direct
 	if attempt {
-		fmt.Fprintln(os.Stderr, "Trying direct peer-to-peer connection...")
+		log.Println("Trying direct peer-to-peer connection...")
 	}
 	direct, err := punchAndAgree(relay, link, secret, role, parsePeerAddrs(theirs.Addrs), attempt)
 	if err != nil {
@@ -139,14 +140,14 @@ func establishPath(relay *session, link *relayLink, secret []byte, role string, 
 			return nil, errors.New("could not open a direct connection (-direct-only is set)")
 		}
 		if attempt {
-			fmt.Fprintln(os.Stderr, "Direct connection not possible (strict NAT/firewall?); using the relay.")
+			log.Println("Direct connection not possible (strict NAT/firewall?); using the relay.")
 		}
 		opt.report("relay")
 		return relay, nil
 	}
 
 	relay.conn.Close() // the relay is no longer needed
-	fmt.Fprintf(os.Stderr, "Direct peer-to-peer connection established with %s\n", direct.conn.RemoteAddr())
+	log.Printf("Direct peer-to-peer connection established with %s\n", direct.conn.RemoteAddr())
 	opt.report("direct")
 	return direct, nil
 }

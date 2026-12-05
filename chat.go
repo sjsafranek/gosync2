@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	// "log"
 	"strings"
 	"time"
 )
@@ -27,7 +28,7 @@ const (
 //
 //	replace the relay address embedded in it).
 func runChat(code, relayArg string, host bool, name string, opt options,
-	announce func(code string), in io.Reader, out io.Writer) error {
+	announce func(code string), in chan string, out chan string) error {
 
 	var (
 		secret []byte
@@ -35,13 +36,16 @@ func runChat(code, relayArg string, host bool, name string, opt options,
 		relay  string
 		err    error
 	)
+
 	if host {
 		role, relay = roleHost, relayArg
 		if secret, err = newSecret(); err != nil {
 			return err
 		}
+		code = encodeCode(secret)
 		if announce != nil {
-			announce(encodeCode(secret) + "@" + relay)
+			// announce(code + "@" + relay)
+			announce(code)
 		}
 	} else {
 		role = roleGuest
@@ -84,7 +88,9 @@ func runChat(code, relayArg string, host bool, name string, opt options,
 	if err := sess.writeFrame(frameHello, []byte(name)); err != nil {
 		return err
 	}
-	fmt.Fprintln(out, "Connected and end-to-end encrypted. Type a message and press Enter; /quit to leave.")
+	// log.Println("Connected and end-to-end encrypted")
+	out <- "* Connected and end-to-end encrypted"
+	//fmt.Fprintln(out, "* Connected and end-to-end encrypted. Type a message and press Enter; /quit to leave.")
 
 	// Reader: prints incoming messages. Its result says why the chat ended.
 	readDone := make(chan error, 1)
@@ -108,20 +114,9 @@ func runChat(code, relayArg string, host bool, name string, opt options,
 		}
 	}()
 
-	// Input: one line per message.
-	lines := make(chan string)
-	go func() {
-		defer close(lines)
-		sc := bufio.NewScanner(in)
-		sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
-		for sc.Scan() {
-			lines <- sc.Text()
-		}
-	}()
-
 	for {
 		select {
-		case line, ok := <-lines:
+		case line, ok := <-in:
 			if !ok || shouldExit(line) {
 				sess.writeFrame(frameBye, nil)
 				// Give the bye a moment to arrive before the connection closes.
@@ -136,7 +131,8 @@ func runChat(code, relayArg string, host bool, name string, opt options,
 				continue
 			}
 			if len(msg) > maxChatBytes {
-				fmt.Fprintf(out, "* message too long (max %d bytes), not sent\n", maxChatBytes)
+				// fmt.Fprintf(out, "* message too long (max %d bytes), not sent\n", maxChatBytes)
+				out <- fmt.Sprintf("* message too long (max %d bytes), not sent", maxChatBytes)
 				continue
 			}
 			if err := sess.writeFrame(frameChat, []byte(msg)); err != nil {
@@ -148,25 +144,16 @@ func runChat(code, relayArg string, host bool, name string, opt options,
 	}
 }
 
-func shouldExit(message string) bool {
-	message = strings.TrimSpace(message)
-	if "/quit" == message {
-		return true
-	} else if "/bye" == message {
-		return true
-	}
-	return false
-}
-
 // chatReadLoop prints incoming chat until the peer leaves (nil) or the
 // connection fails (error).
-func chatReadLoop(sess *session, out io.Writer) error {
+func chatReadLoop(sess *session, out chan string) error {
 	peer := "peer"
 	for {
 		t, p, err := sess.readFrame()
 		if err != nil {
 			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-				fmt.Fprintln(out, "* connection closed")
+				// fmt.Fprintln(out, "* connection closed")
+				out <- "* connection closed"
 				return nil
 			}
 			return err
@@ -176,14 +163,14 @@ func chatReadLoop(sess *session, out io.Writer) error {
 			if n := cleanText(string(p), maxNameLen); n != "" {
 				peer = n
 			}
-			fmt.Fprintf(out, "* %s joined\n", peer)
+			out <- fmt.Sprintf("* %s joined", peer)
 		case frameChat:
 			if len(p) > maxChatBytes {
 				continue
 			}
-			fmt.Fprintf(out, "%s: %s\n", peer, cleanText(string(p), 0))
+			out <- fmt.Sprintf("> %s: %s", peer, cleanText(string(p), 0))
 		case frameBye:
-			fmt.Fprintf(out, "* %s left\n", peer)
+			out <- fmt.Sprintf("* %s left", peer)
 			return nil
 		case frameKeepalive:
 			// nothing to do
@@ -214,9 +201,47 @@ func cleanText(s string, max int) string {
 	return strings.TrimSpace(sb.String())
 }
 
+func shouldExit(message string) bool {
+	message = strings.TrimSpace(message)
+	if "/quit" == message {
+		return true
+	} else if "/bye" == message {
+		return true
+	}
+	return false
+}
+
+func stdoutWorker(queue chan string) {
+	out := os.Stdout
+	for message := range queue {
+		fmt.Fprintln(out, message)
+	}
+}
+
+func stdinWorker(queue chan string) {
+	in := os.Stdin
+	go func() {
+		defer close(queue)
+		sc := bufio.NewScanner(in)
+		sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+		for sc.Scan() {
+			queue <- sc.Text()
+		}
+	}()
+}
+
 // chatStdio is the entry point used by the CLI.
 func chatStdio(code, relay string, host bool, name string, opt options) error {
-	return runChat(code, relay, host, name, opt, func(c string) {
-		fmt.Fprintf(os.Stderr, "Ask the other person to run:\n\n  %s chat %s\n\nWaiting for them to join...\n", getServiceName(), c)
-	}, os.Stdin, os.Stdout)
+
+	out_queue := make(chan string, 2)
+	go stdoutWorker(out_queue)
+
+	in_queue := make(chan string, 2)
+	go stdinWorker(in_queue)
+
+	return runChat(code, relay, host, name, opt, func(code string) {
+		// fmt.Fprintf(os.Stderr, "* Ask the other person to run:\n\n  %s chat %s\n\nWaiting for them to join...\n", getServiceName(), c)
+		// fmt.Fprintf(os.Stderr, "* %s chat %s\n", getServiceName(), code)
+		out_queue <- fmt.Sprintf("* ./%s chat %s@%s", getServiceName(), code, relay)
+	}, in_queue, out_queue)
 }

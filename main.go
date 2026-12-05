@@ -47,7 +47,7 @@ func main() {
 
 	case "chat":
 		fs := flag.NewFlagSet("chat", flag.ExitOnError)
-		relay := fs.String("relay", os.Getenv("P2PSHARE_RELAY"), "relay address (to start a chat; optional override when joining)")
+		relay := fs.String("relay", os.Getenv("GOSYNC2_RELAY"), "relay address (to start a chat; optional override when joining)")
 		name := fs.String("name", "", "display name")
 		relayOnly := fs.Bool("relay-only", false, "never attempt a direct connection")
 		directOnly := fs.Bool("direct-only", false, "fail rather than use the relay")
